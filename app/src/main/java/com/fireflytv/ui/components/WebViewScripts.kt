@@ -17,12 +17,47 @@ object WebViewScripts {
         })();
     """
 
-    /** 自动全屏：点页面上的全屏按钮并拉满音量 */
+    /**
+     * 自动全屏：进页面后把播放器铺满整个 WebView。
+     *
+     * 两个站点的全屏机制完全不同，得分开处理：
+     *
+     * 1. 央视网/央视频：页面自带全屏按钮（#player_pagefullscreen_yes_player /
+     *    .videoFull），点它就是它们自己实现的"网页全屏"，不依赖 Fullscreen API。
+     * 2. 荔枝网（gdtv.cn，广东珠江/大湾区/广东少儿等台）：播放器是阿里云
+     *    Aliplayer（.prism-player），全屏按钮先调 Fullscreen API —— TV 的
+     *    WebView 没实现 onShowCustomView，原生全屏必然失败；1 秒后它降级成 CSS
+     *    网页全屏，可自家样式表里 .prism-fullscreen 末尾的 position:absolute!important
+     *    又把播放器钉回 16:9 小框（960x540 视口里实测只有 580x326），同样到不了全屏。
+     *    所以对它不点按钮，直接把 .prism-player 用 inline !important 钉到视口上
+     *    （同源级联里 style 属性的 !important 优先级最高，压得过站点样式表）。
+     */
     const val AUTO_FULLSCREEN_JS = """
         (function() {
+            // fake fullscreen：把 Aliplayer 播放器钉满视口。挂在 window 上，
+            // 播放器被 React 重建后由看门狗（PLAY_WATCHDOG_JS）靠它重新钉一次。
+            window.__ffFakeFs = function(player) {
+                if (!player || player.__ffCfs) return;
+                player.__ffCfs = true;
+                var s = player.style;
+                s.setProperty('position', 'fixed', 'important');
+                s.setProperty('left', '0', 'important');
+                s.setProperty('top', '0', 'important');
+                s.setProperty('right', '0', 'important');
+                s.setProperty('bottom', '0', 'important');
+                s.setProperty('width', '100%', 'important');
+                s.setProperty('height', '100%', 'important');
+                s.setProperty('z-index', '2147483000', 'important');
+                s.setProperty('background', '#000', 'important');
+                document.documentElement.style.overflow = 'hidden';
+                document.body.style.overflow = 'hidden';
+                var video = document.querySelector('video');
+                if (video) video.volume = 1;
+            };
             // 最多尝试 20 次（500ms 一次，约 10 秒）。
             // 页面改版或换到别的站点后，全屏按钮可能永远不存在，
             // 没有上限的话这个定时器会在页面整个生命周期里一直空转。
+            // （Aliplayer 重建后的补钉不归这个循环管，归看门狗管。）
             var attempts = 0;
             var MAX_ATTEMPTS = 20;
             function autoFullscreen() {
@@ -33,9 +68,14 @@ object WebViewScripts {
                     btn.click();
                     var video = document.querySelector('video');
                     if (video) video.volume = 1;
-                } else {
-                    setTimeout(autoFullscreen, 500);
+                    return;
                 }
+                var player = document.querySelector('.prism-player');
+                if (player) {
+                    window.__ffFakeFs(player);
+                    return;
+                }
+                setTimeout(autoFullscreen, 500);
             }
             autoFullscreen();
         })();
@@ -73,8 +113,11 @@ object WebViewScripts {
             }
 
             function playerReady() {
+                // .prism-player 是荔枝网（gdtv.cn）Aliplayer 的容器；它没有央视
+                // 那两个全屏按钮，不认的话清理循环会空转满 20 秒硬上限。
                 return !!(document.querySelector('#player_pagefullscreen_yes_player') ||
-                          document.querySelector('.videoFull'));
+                          document.querySelector('.videoFull') ||
+                          document.querySelector('.prism-player'));
             }
 
             function strip() {
@@ -117,6 +160,10 @@ object WebViewScripts {
      * 2. **自暂停**。页面切清晰度、插广告、或者切后台再回来之后，偶尔会停在
      *    paused 状态再也不恢复。只在 `readyState >= 2`（有可播数据）时补 play，
      *    缓冲中不碰 —— 否则会和加载器互相拖，越补越慢。
+     * 3. **全屏被拆**。荔枝网的播放器由 React 管理，出错重试、切节目源都会重建
+     *    DOM，自动全屏钉上去的样式随旧节点一起没了。每拍检查 .prism-player 的
+     *    标记，丢了就重新钉（__ffFakeFs 在 AUTO_FULLSCREEN_JS 里定义，那边 20 次
+     *    的循环只管首次出现，重建归这里管）。
      *
      * 用户主动暂停时由 Kotlin 侧先调 [STOP_WATCHDOG_JS] 再暂停，所以这里
      * 不会把用户的暂停操作顶回去。
@@ -125,6 +172,10 @@ object WebViewScripts {
         (function() {
             if (window.__ffWatchdog) return;
             window.__ffWatchdog = setInterval(function() {
+                if (window.__ffFakeFs) {
+                    var p = document.querySelector('.prism-player');
+                    if (p) window.__ffFakeFs(p);
+                }
                 var v = document.querySelector('video');
                 if (!v) return;
                 if (v.muted || v.volume === 0) {
