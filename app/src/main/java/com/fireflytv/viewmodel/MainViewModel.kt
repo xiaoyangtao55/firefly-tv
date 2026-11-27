@@ -9,7 +9,6 @@ import com.fireflytv.data.ChannelCategory
 import com.fireflytv.data.ChannelEpg
 import com.fireflytv.data.ChannelRepository
 import com.fireflytv.data.EpgRepository
-import com.fireflytv.data.PlayerType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,14 +39,13 @@ data class PlayerUiState(
     val programInfo: String = "",
     /** 频道号 → 当天节目单。只有央视有，卫视不在表里。 */
     val epg: Map<Int, ChannelEpg> = emptyMap(),
-    // 每次需要真正重建媒体源（换台 / 刷新 / 重试）时递增。
-    // 播放器组件必须把它作为 key 的一部分，否则传入同一个 Channel 实例时
+    // 每次需要真正重建页面（换台 / 刷新 / 重试）时递增。
+    // WebView 组件必须把它作为 key 的一部分，否则传入同一个 Channel 实例时
     // data class 相等会让 DisposableEffect/LaunchedEffect 不重新执行。
     val reloadToken: Int = 0,
     val overlayDuration: Int = 5,
     // 频道信息浮层的字号（sp），来自设置页的"字体大小"，默认 22
     val overlayTextSize: Int = 22,
-    val playerType: PlayerType = PlayerType.WEBVIEW,
     // 网页播放时是否使用 X5 内核；false 则用系统 WebView。
     // 两者是不同的 WebView 类，切换时需要重建 WebView（靠 reloadToken 触发）。
     val useX5Kernel: Boolean = true,
@@ -79,7 +77,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * 设置页写的是同一个 SharedPreferences（同进程、同名），
-     * 监听它就能让字号 / 浮层时长 / 播放器的改动立刻生效，而不用等下次启动。
+     * 监听它就能让字号 / 浮层时长 / 内核的改动立刻生效，而不用等下次启动。
      */
     private val prefsListener =
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -148,12 +146,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadSettings() {
         val overlayDuration = prefs.getInt("overlay_duration", 5)
-        val playerTypeIndex = prefs.getInt("player_type", PlayerType.WEBVIEW.ordinal)
-        val playerType = try {
-            PlayerType.entries[playerTypeIndex]
-        } catch (e: Exception) {
-            PlayerType.EXOPLAYER
-        }
         // 设置页用字符串存字号（18/22/25/30），这里做一次容错解析
         val overlayTextSize = prefs.getString("text_size", null)
             ?.toIntOrNull()
@@ -163,7 +155,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 overlayDuration = overlayDuration,
-                playerType = playerType,
                 overlayTextSize = overlayTextSize,
                 useX5Kernel = prefs.getBoolean("use_x5_kernel", true)
             )
@@ -178,12 +169,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         const val EPG_RETRY_INTERVAL_SEC = 5 * 60L
 
         /** 会影响播放界面表现的设置项 */
-        val SETTING_KEYS = setOf("overlay_duration", "player_type", "text_size", "use_x5_kernel")
-    }
-
-    fun savePlayerType(type: PlayerType) {
-        prefs.edit().putInt("player_type", type.ordinal).apply()
-        _uiState.update { it.copy(playerType = type) }
+        val SETTING_KEYS = setOf("overlay_duration", "text_size", "use_x5_kernel")
     }
 
     /**
@@ -215,16 +201,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onKernelStatus(isX5: Boolean, version: Int) {
         _uiState.update { it.copy(x5Active = isX5, tbsVersion = version) }
     }
-
-    /** 给界面显示的内核状态文案 */
-    fun kernelStatusText(): String = when {
-        uiStateValue().playerType != PlayerType.WEBVIEW -> "当前为原生播放器，未使用网页内核"
-        !uiStateValue().useX5Kernel -> "已手动关闭 X5，使用系统 WebView"
-        uiStateValue().x5Active -> "X5 内核已生效（版本 ${uiStateValue().tbsVersion}）"
-        else -> "X5 未生效，已回退系统 WebView（可尝试重启 App 让离线内核生效）"
-    }
-
-    private fun uiStateValue(): PlayerUiState = _uiState.value
 
     private fun loadLastChannel() {
         val lastChannelId = prefs.getInt("last_channel_id", 0)
@@ -261,22 +237,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // 旧的异步任务发现令牌已过期就直接放弃，避免"上一个频道的超时"误伤当前频道。
         val token = _uiState.value.reloadToken
 
-        // 原生播放器会自动回调状态，这里设置超时保护。
-        // 两条链路的耗时结构完全不同，不能共用一个值：
-        // - ExoPlayer：connect 超时本身就是 10s（见 VideoPlayer 的 DefaultHttpDataSource），
-        //   UI 超时必须比它长，否则播放器还没来得及报"网络连不上"，我们先弹了个语焉不详的超时页。
-        // - WebView：要等页面 HTML + 播放器脚本 + 视频初始化，慢网下 8 秒必误报，
-        //   表现为先闪一次错误页、加载好之后再自愈。
-        val timeoutMs = if (_uiState.value.playerType == PlayerType.WEBVIEW) 15_000L else 12_000L
+        // 超时保护。页面加载完成后 onPageFinished 会关掉加载态，走到这里说明
+        // 页面一直没就绪 —— 要等页面 HTML + 播放器脚本 + 视频初始化，
+        // 慢网下给短了必误报，表现为先闪一次错误页、加载好之后再自愈。
         viewModelScope.launch {
-            delay(timeoutMs)
+            delay(15_000L)
             val state = _uiState.value
             if (state.reloadToken == token && state.isChangingChannel && !state.isPlaying) {
                 _uiState.update {
                     it.copy(
                         isChangingChannel = false,
                         showError = true,
-                        errorMessage = "加载超时，请尝试切换播放源或检查网络",
+                        errorMessage = "加载超时，请检查网络后重试",
                         showOverlay = false
                     )
                 }
@@ -285,40 +257,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         // 定时隐藏浮层（只在本频道确实播起来之后才收，否则保留"加载中…"）
         scheduleOverlayHide(_uiState.value.overlayDuration * 1000L, onlyWhenPlaying = true)
-    }
-
-    fun onPlaybackStateChanged(isPlaying: Boolean, message: String) {
-        if (isPlaying) {
-            val channel = _uiState.value.currentChannel
-            val showProgramInfo = prefs.getBoolean("show_program_info", true)
-            _uiState.update {
-                it.copy(
-                    isChangingChannel = false,
-                    isPlaying = true,
-                    showError = false,
-                    errorMessage = "",
-                    // 播起来了就把"加载中…"这个临时文案清掉，HUD 的内容交给节目单去填
-                    overlayMessage = "",
-                    overlayChannel = channel,
-                    showOverlay = showProgramInfo
-                )
-            }
-            if (showProgramInfo) {
-                channel?.let { ensureEpgForOverlay(it) }
-                scheduleOverlayHide(_uiState.value.overlayDuration * 1000L)
-            }
-        } else if (message.isNotEmpty()) {
-            _uiState.update {
-                it.copy(
-                    isPlaying = false,
-                    overlayMessage = message,
-                    // 这里不动 overlayChannel：这个分支是播放器自己报的状态
-                    // （"缓冲中…"、"已暂停"），频道并没有变。清掉的话 HUD 会退化成
-                    // 一行光秃秃的"缓冲中…"，台号和节目单全没了，比原来更糟。
-                    showOverlay = true
-                )
-            }
-        }
     }
 
     fun onPlaybackError(errorMsg: String) {
@@ -341,9 +279,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * 菜单“播放/暂停”的切换逻辑。
-     * 只切换 isPaused 标记，真正的暂停/恢复由 VideoPlayer / TVWebView 监听它去执行；
-     * 这样无论是原生播放器还是 WebView 都能统一处理，且切台（changeChannel 会重置 isPaused）
-     * 后自动恢复。
+     * 只切换 isPaused 标记，真正的暂停/恢复由 TVWebView / SystemWebView 监听它去执行；
+     * 切台（changeChannel 会重置 isPaused）后自动恢复。
      */
     fun togglePlayPause() {
         val next = !_uiState.value.isPaused
@@ -551,7 +488,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * 每安排一次隐藏就 +1，定时器到点后先比对令牌：不等于自己的说明期间
      * 已经来了新的浮层（换台、重新加载、又一条提示），直接放弃。
      *
-     * 之前这两处（[onPlaybackStateChanged] / [onPageFinished]）只顾着 delay 完就关，
+     * 之前 [onPageFinished] 只顾着 delay 完就关，
      * 于是"A 频道的 5 秒定时器"会把"B 频道刚弹出来的台标"提前关掉，
      * 表现就是换台后台标一闪而过。
      */
@@ -581,7 +518,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * 刷新当前频道。
-     * reloadToken 会在 changeChannel 里递增，播放器/WebView 据此真正重建媒体源；
+     * reloadToken 会在 changeChannel 里递增，WebView 据此真正重载页面；
      * 之前这里只递增了一个没有任何组件读取的 key，导致刷新是空操作。
      */
     fun refreshPage() {

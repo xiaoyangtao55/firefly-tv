@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.fireflytv.data.PlayerType
 import com.fireflytv.ui.components.TvSegmented
 import com.fireflytv.ui.components.TvSettingRow
 import com.fireflytv.ui.theme.FireflyTVTheme
@@ -27,9 +26,6 @@ import com.fireflytv.ui.theme.TvDimens
 import com.fireflytv.ui.theme.TvSafeArea
 import com.fireflytv.ui.theme.hideStatusBar
 import kotlinx.coroutines.delay
-
-/** 播放器选项。顺序即分段条从左到右的顺序，index 与 PlayerType 不是同一套编号。 */
-private val PLAYER_OPTIONS = listOf("原生播放器", "网页播放")
 
 /** 字号档位。存的是字符串，因为原版本就是按字符串写进 prefs 的，不动存储格式。 */
 private val FONT_SIZES = listOf("18", "22", "25", "30")
@@ -129,16 +125,6 @@ fun SettingsScreen(
     var overlayDuration by remember {
         mutableStateOf(prefs.getInt("overlay_duration", 5))
     }
-    var playerType by remember {
-        val typeIndex = prefs.getInt("player_type", PlayerType.WEBVIEW.ordinal)
-        mutableStateOf(
-            try {
-                PlayerType.entries[typeIndex]
-            } catch (e: Exception) {
-                PlayerType.EXOPLAYER
-            }
-        )
-    }
 
     // 「恢复默认设置」的二次确认状态。
     //
@@ -190,12 +176,6 @@ fun SettingsScreen(
         prefs.edit().putInt("overlay_duration", clamped).apply()
     }
 
-    fun setPlayerType(type: PlayerType) {
-        if (playerType == type) return
-        playerType = type
-        prefs.edit().putInt("player_type", type.ordinal).apply()
-    }
-
     fun setFontSize(value: String) {
         if (fontSize == value) return
         fontSize = value
@@ -212,7 +192,6 @@ fun SettingsScreen(
             .putBoolean("direct_channel_change", false)
             .putBoolean("show_program_info", true)
             .putInt("overlay_duration", 5)
-            .putInt("player_type", PlayerType.WEBVIEW.ordinal)
             .putBoolean("use_x5_kernel", true)
             .putInt("last_channel_id", prefs.getInt("last_channel_id", 0))
             .apply()
@@ -220,9 +199,6 @@ fun SettingsScreen(
         directChannelChange = false
         showProgramInfo = true
         overlayDuration = 5
-        // 与上面写入的 player_type 默认值（WEBVIEW）保持一致，
-        // 否则会出现"设置里存的是网页播放、界面上却高亮原生播放器"的错位。
-        playerType = PlayerType.WEBVIEW
         useX5Kernel = true
     }
 
@@ -252,33 +228,6 @@ fun SettingsScreen(
             item { SettingsHeader() }
 
             item { SectionLabel("播放") }
-            item {
-                TvSettingRow(
-                    title = "播放器",
-                    supporting = if (playerType == PlayerType.EXOPLAYER) {
-                        "原生解码，不依赖 WebView"
-                    } else {
-                        "网页加载，兼容更多频道"
-                    },
-                    trailing = { focused ->
-                        TvSegmented(
-                            options = PLAYER_OPTIONS,
-                            selectedIndex = if (playerType == PlayerType.EXOPLAYER) 0 else 1,
-                            focused = focused
-                        )
-                    },
-                    // 左键直接选中第一项、右键选中第二项 —— 两项时这样比"循环切换"
-                    // 更符合直觉：按左永远到左边那个，不会绕一圈。
-                    onLeft = { setPlayerType(PlayerType.EXOPLAYER) },
-                    onRight = { setPlayerType(PlayerType.WEBVIEW) },
-                    onSelect = {
-                        setPlayerType(
-                            if (playerType == PlayerType.EXOPLAYER) PlayerType.WEBVIEW
-                            else PlayerType.EXOPLAYER
-                        )
-                    }
-                )
-            }
             item {
                 TvSettingRow(
                     title = "X5 内核",
@@ -507,7 +456,7 @@ private fun AboutBlock() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = "原生播放 + WebView 双模式",
+            text = "WebView 网页播放，可选 X5 内核加速",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

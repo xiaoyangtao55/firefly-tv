@@ -26,8 +26,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // 隐藏状态栏。放在 setContent 之前，首帧就已经是无状态栏的画面，不会闪。
         hideStatusBar()
-        // 播放页必须常亮。原生播放器模式下 PlayerView 自己会处理，但 WebView 模式下
-        // 没有任何 View 会帮我们保持常亮，所以统一在窗口层加，两条链路都覆盖。
+        // 播放页必须常亮。WebView 模式下没有任何 View 会帮我们保持常亮，
+        // 所以统一在窗口层加。
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             FireflyTVTheme {
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             viewModel.toggleMenu()
             return true
         }
-        // 媒体键兜底：部分盒子上 PlayerView / X5 WebView 会先吃掉这些键，
+        // 媒体键兜底：部分盒子上 X5 WebView 会先吃掉这些键，
         // 走到这里说明 Compose 层没拿到。只在真正没被消费时才处理，不会重复切换。
         if (event?.repeatCount == 0) {
             when (keyCode) {

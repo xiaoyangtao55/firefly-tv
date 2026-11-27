@@ -32,9 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fireflytv.data.PlayerType
 import com.fireflytv.ui.components.*
-import com.fireflytv.ui.components.TvIcons
 import com.fireflytv.ui.theme.TvDimens
 import com.fireflytv.ui.theme.TvSafeArea
 import com.fireflytv.viewmodel.MainViewModel
@@ -69,19 +67,7 @@ fun PlayerScreen(
                 viewModel.togglePlayPause()
                 viewModel.hideAllOverlays()
             },
-            MenuItem(3, "切换播放器", { Icon(TvIcons.SwapHoriz, contentDescription = null) }) {
-                // 切换播放器类型
-                val newType = if (uiState.playerType == PlayerType.EXOPLAYER) {
-                    PlayerType.WEBVIEW
-                } else {
-                    PlayerType.EXOPLAYER
-                }
-                viewModel.savePlayerType(newType)
-                viewModel.hideAllOverlays()
-                // 重新加载当前频道
-                uiState.currentChannel?.let { viewModel.changeChannel(it) }
-            },
-            MenuItem(4, "设置", { Icon(Icons.Default.Settings, contentDescription = null) }) {
+            MenuItem(3, "设置", { Icon(Icons.Default.Settings, contentDescription = null) }) {
                 viewModel.hideAllOverlays()
                 onOpenSettings()
             }
@@ -259,55 +245,35 @@ fun PlayerScreen(
                 }
             }
             // 必须显式 focusable()：只挂 focusRequester 不会创建焦点目标，requestFocus()
-            // 会落空。原生播放器模式下还能靠 PlayerView 持焦点把按键冒泡上来，
-            // 而 WebView 被设成不可聚焦，一旦没有子节点持焦点，遥控就整个失灵了。
+            // 会落空。WebView 被设成不可聚焦，一旦没有子节点持焦点，遥控就整个失灵了。
             .focusable()
     ) {
         // 播放器区域
         Box(modifier = Modifier.fillMaxSize()) {
-            // 根据播放器类型选择播放方式
-            if (uiState.playerType == PlayerType.EXOPLAYER) {
-                // 原生 ExoPlayer 播放
-                VideoPlayer(
+            // 网页播放：按设置选择 X5 内核或系统 WebView
+            if (uiState.useX5Kernel) {
+                TVWebView(
                     channel = uiState.currentChannel,
                     reloadToken = uiState.reloadToken,
                     isForeground = uiState.isForeground,
                     isPaused = uiState.isPaused,
-                    onPlaybackStateChanged = { isPlaying, message ->
-                        viewModel.onPlaybackStateChanged(isPlaying, message)
-                    },
-                    onError = { errorMsg ->
-                        viewModel.onPlaybackError(errorMsg)
+                    onPageFinished = { info -> viewModel.onPageFinished(info) },
+                    onError = { errorMsg -> viewModel.onPlaybackError(errorMsg) },
+                    onKernelStatus = { isX5, version ->
+                        viewModel.onKernelStatus(isX5, version)
                     },
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                // WebView 备用播放
-                // 网页播放：按设置选择 X5 内核或系统 WebView
-                if (uiState.useX5Kernel) {
-                    TVWebView(
-                        channel = uiState.currentChannel,
-                        reloadToken = uiState.reloadToken,
-                        isForeground = uiState.isForeground,
-                        isPaused = uiState.isPaused,
-                        onPageFinished = { info -> viewModel.onPageFinished(info) },
-                        onError = { errorMsg -> viewModel.onPlaybackError(errorMsg) },
-                        onKernelStatus = { isX5, version ->
-                            viewModel.onKernelStatus(isX5, version)
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    SystemWebView(
-                        channel = uiState.currentChannel,
-                        reloadToken = uiState.reloadToken,
-                        isForeground = uiState.isForeground,
-                        isPaused = uiState.isPaused,
-                        onPageFinished = { info -> viewModel.onPageFinished(info) },
-                        onError = { errorMsg -> viewModel.onPlaybackError(errorMsg) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+                SystemWebView(
+                    channel = uiState.currentChannel,
+                    reloadToken = uiState.reloadToken,
+                    isForeground = uiState.isForeground,
+                    isPaused = uiState.isPaused,
+                    onPageFinished = { info -> viewModel.onPageFinished(info) },
+                    onError = { errorMsg -> viewModel.onPlaybackError(errorMsg) },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
             // 加载中指示器
@@ -384,9 +350,9 @@ fun PlayerScreen(
                             )
                         }
                         Text(
-                            // 原来只写了"按菜单键"。Google TV / Chromecast 的遥控器没有 MENU 键，
-                            // 那类设备上这行提示等于什么都没说，补一条它们能用的出路。
-                            text = "按确认键重试，按菜单键可切换播放器，按返回键退出",
+                            // Google TV / Chromecast 的遥控器没有 MENU 键，提示里只写
+                            // 确认键和返回键，保证所有设备上这行字都有意义。
+                            text = "按确认键重试，按返回键退出",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 20.dp)

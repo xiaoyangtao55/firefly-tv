@@ -4,8 +4,7 @@ data class Channel(
     val id: Int,
     val number: Int,
     val name: String,
-    val url: String,           // 网页播放地址（WebView备用）
-    val streamUrl: String,     // 直播流地址（m3u8，原生播放器用）
+    val url: String,           // 网页播放地址（WebView 加载）
     val category: ChannelCategory,
     val logo: String? = null,
     /**
@@ -22,9 +21,4 @@ data class Channel(
 enum class ChannelCategory {
     CCTV,
     LOCAL
-}
-
-enum class PlayerType {
-    EXOPLAYER,  // 原生播放器（备用，不依赖WebView）
-    WEBVIEW     // WebView 网页播放（默认）
 }

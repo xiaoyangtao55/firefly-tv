@@ -56,11 +56,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
 
-    // ExoPlayer（原生播放，不依赖 WebView）
-    implementation(libs.androidx.media3.exoplayer)
-    implementation(libs.androidx.media3.ui)
-    implementation(libs.androidx.media3.exoplayer.hls)
-
     // 腾讯 X5（TBS）内核封装库 WebX5Core（com.github.HeartHappy.webX5Core）。
     // 它底层仍是官方 com.tencent.smtt.sdk，按 ABI 把内核 apk 打包进 assets，
     // 离线设备自动从 assets 安装本地内核，不依赖系统 WebView、也不依赖线上拉取。

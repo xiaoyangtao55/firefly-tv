@@ -47,8 +47,7 @@ class FireflyApplication : android.app.Application() {
     /**
      * 按设置决定是否初始化 X5（TBS）内核。
      *
-     * 原来这里是无条件 init：不管用户选的是 ExoPlayer 还是系统 WebView，
-     * 冷启动都要先把 TBS 的 dex 加载起来、校验上万个类 —— 在低端盒子上
+     * 原来这里是无条件 init：冷启动都要先把 TBS 的 dex 加载起来、校验上万个类 —— 在低端盒子上
      * 实测能拖慢启动数秒，慢到主线程 5 秒没响应就直接 ANR。
      *
      * 现在只有 use_x5_kernel = true 才付这份成本；默认值仍为 true，

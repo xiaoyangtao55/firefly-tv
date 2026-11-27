@@ -157,8 +157,8 @@ fun TVWebView(
         onDispose { }
     }
 
-    // 组件离开组合（例如切到原生播放器、或退出 Activity）时销毁 WebView，
-    // 否则 WebView 会持有 Context 引用导致内存泄漏。VideoPlayer 同理在 onDispose 里 release。
+    // 组件离开组合（例如退出 Activity）时销毁 WebView，
+    // 否则 WebView 会持有 Context 引用导致内存泄漏。
     DisposableEffect(Unit) {
         onDispose {
             // 定时器不会随 destroy() 之外的路径自动消失，先显式清掉再销毁

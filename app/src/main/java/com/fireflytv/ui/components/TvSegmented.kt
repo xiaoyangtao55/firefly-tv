@@ -90,7 +90,7 @@ private fun TvSegment(
         selected && focused -> colorScheme.onBackground
         selected -> colorScheme.onSurface
         // 行反白（白底）时必须是纯黑。第一版用了 55% alpha 的黑，
-        // 截图里「原生播放器」几乎消失在白底上，3 米外完全读不出来。
+        // 截图里选中项的文字几乎消失在白底上，3 米外完全读不出来。
         focused -> colorScheme.background
         else -> colorScheme.onSurfaceVariant
     }

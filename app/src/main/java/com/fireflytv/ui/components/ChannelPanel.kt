@@ -519,7 +519,7 @@ private fun ChannelCard(
  * 面板底部的「设置」行。
  *
  * 存在的唯一理由：Google TV / Chromecast 这类遥控器**没有菜单键**，
- * 功能菜单调不出来，设置页就成了不可达页面（播放器切换、X5 开关、字号全在里面）。
+ * 功能菜单调不出来，设置页就成了不可达页面（X5 开关、字号全在里面）。
  * 放在频道带下面，光标按到底就能选中，任何遥控器都能用。
  */
 @Composable
@@ -563,7 +563,7 @@ private fun SettingsEntry(
                 )
             }
             Text(
-                text = "播放器 / 内核 / 字号",
+                text = "内核 / 字号",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (focused) {
                     Color.Black.copy(alpha = 0.75f)

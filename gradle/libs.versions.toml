@@ -8,7 +8,6 @@ composeBom = "2026.06.01"
 coreKtx = "1.12.0"
 lifecycle = "2.7.0"
 activityCompose = "1.8.2"
-media3 = "1.3.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -31,10 +30,6 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 # 只用 core：extended 含 5000+ 图标，本项目实际用到 7 个，却要多背 8–10MB dex。
 # 缺失的图标在 ui/components/TvIcons.kt 里手绘。
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
-
-androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
-androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
-androidx-media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
