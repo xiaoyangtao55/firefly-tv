@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简约萤火虫前景：一颗带光晕的主萤虫 + 三颗渐远的轨迹点（飞行感）。
+     坐标基于 108dp 自适应图标画布，主体控制在中心 66dp 安全区内。
+     色值与 design/icon-master.png（位图版）保持一致。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 主萤虫光晕：径向渐变，中心 65% → 边缘透明 -->
+    <path android:pathData="M28,46 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="58"
+                android:centerY="46"
+                android:gradientRadius="30"
+                android:type="radial">
+                <item android:offset="0" android:color="#A6F3EFA0" />
+                <item android:offset="0.45" android:color="#2EF3EFA0" />
+                <item android:offset="1" android:color="#00F3EFA0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 轨迹点光晕（低透明度实心圆即可，点足够小看不出分层） -->
+    <path android:fillColor="#4DF3EFA0"
+        android:pathData="M21.25,72 a8.75,8.75 0 1,0 17.5,0 a8.75,8.75 0 1,0 -17.5,0 Z" />
+    <path android:fillColor="#36F3EFA0"
+        android:pathData="M33.5,62 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 Z" />
+    <path android:fillColor="#24F3EFA0"
+        android:pathData="M43.25,55 a4.75,4.75 0 1,0 9.5,0 a4.75,4.75 0 1,0 -9.5,0 Z" />
+
+    <!-- 轨迹点本体，沿飞行方向渐小渐淡 -->
+    <path android:fillColor="#B8F8FFAB"
+        android:pathData="M26.5,72 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 Z" />
+    <path android:fillColor="#80F8FFAB"
+        android:pathData="M37.4,62 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" />
+    <path android:fillColor="#57F8FFAB"
+        android:pathData="M46.1,55 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 Z" />
+
+    <!-- 主萤虫：实心核心 + 白热中心 -->
+    <path android:fillColor="#F8FFAB"
+        android:pathData="M50.5,46 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0 Z" />
+    <path android:fillColor="#FFFFE8"
+        android:pathData="M54.25,46 a3.75,3.75 0 1,0 7.5,0 a3.75,3.75 0 1,0 -7.5,0 Z" />
+</vector>
