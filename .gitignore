@@ -13,3 +13,6 @@ local.properties
 
 # 系统
 .DS_Store
+
+# ZCode 工具会话产物
+.zcode/
