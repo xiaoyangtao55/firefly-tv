@@ -49,11 +49,13 @@
         android:theme="@style/Theme.FireflyTV"
         android:usesCleartextTraffic="true">
 
-        <!-- 主 Activity -->
+        <!-- 主 Activity。固定横屏：电视面板永远是横的，但部分盒子/平板固件会按
+             竖屏方向起 Activity，整个画面转 90°；固定住后系统也不会再按传感器翻转。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:hardwareAccelerated="true"
+            android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -62,11 +64,12 @@
             </intent-filter>
         </activity>
 
-        <!-- 设置 Activity - 修复：添加正确的路径 -->
+        <!-- 设置 Activity。横屏与主页面保持一致，否则跳转时画面会闪一次转屏。 -->
         <activity
             android:name=".ui.screens.SettingsActivity"
             android:exported="false"
-            android:hardwareAccelerated="true" />
+            android:hardwareAccelerated="true"
+            android:screenOrientation="landscape" />
 
     </application>
 

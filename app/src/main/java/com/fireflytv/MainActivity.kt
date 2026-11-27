@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import com.fireflytv.ui.screens.PlayerScreen
 import com.fireflytv.ui.screens.SettingsActivity
 import com.fireflytv.ui.theme.FireflyTVTheme
+import com.fireflytv.ui.theme.hideStatusBar
 import com.fireflytv.viewmodel.MainViewModel
 
 class MainActivity : ComponentActivity() {
@@ -23,6 +24,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 隐藏状态栏。放在 setContent 之前，首帧就已经是无状态栏的画面，不会闪。
+        hideStatusBar()
         // 播放页必须常亮。原生播放器模式下 PlayerView 自己会处理，但 WebView 模式下
         // 没有任何 View 会帮我们保持常亮，所以统一在窗口层加，两条链路都覆盖。
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

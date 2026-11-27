@@ -25,6 +25,7 @@ import com.fireflytv.ui.components.TvSettingRow
 import com.fireflytv.ui.theme.FireflyTVTheme
 import com.fireflytv.ui.theme.TvDimens
 import com.fireflytv.ui.theme.TvSafeArea
+import com.fireflytv.ui.theme.hideStatusBar
 import kotlinx.coroutines.delay
 
 /** 播放器选项。顺序即分段条从左到右的顺序，index 与 PlayerType 不是同一套编号。 */
@@ -60,6 +61,8 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 与播放页一致：无状态栏，避免从播放页跳过来时顶栏闪一下
+        hideStatusBar()
 
         setContent {
             FireflyTVTheme {
